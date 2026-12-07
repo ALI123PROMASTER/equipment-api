@@ -2,6 +2,7 @@ import { ZodError } from 'zod';
 import { logger } from '../config/logger.js';
 import { HttpError } from '../lib/http-error.js';
 
+// P2002 — уникальность, P2003 — внешний ключ, P2025 — запись не найдена.
 function prismaError(error) {
   if (error.code === 'P2002') {
     return new HttpError(409, 'UNIQUE_CONSTRAINT', 'Запись с такими данными уже существует', {

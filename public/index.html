@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Учёт оборудования</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Учёт оборудования</h1>
+      <div id="session"></div>
+    </header>
+
+    <main>
+      <section id="login-view" class="card">
+        <h2>Вход</h2>
+        <form id="login-form" class="stack">
+          <label
+            >Email<input id="login-email" type="email" autocomplete="username" required
+          /></label>
+          <label
+            >Пароль<input
+              id="login-password"
+              type="password"
+              autocomplete="current-password"
+              required
+          /></label>
+          <button type="submit">Войти</button>
+        </form>
+        <p id="login-error" class="error" hidden></p>
+
+        <details>
+          <summary>Регистрация</summary>
+          <form id="register-form" class="stack">
+            <label
+              >Email<input id="register-email" type="email" autocomplete="username" required
+            /></label>
+            <label>Имя<input id="register-name" type="text" required /></label>
+            <label
+              >Пароль<input id="register-password" type="password" minlength="8" required
+            /></label>
+            <button type="submit">Зарегистрироваться</button>
+          </form>
+          <p id="register-error" class="error" hidden></p>
+        </details>
+      </section>
+
+      <section id="app-view" hidden>
+        <nav class="tabs">
+          <button type="button" data-tab="equipment" class="active">Оборудование</button>
+          <button type="button" data-tab="locations">Локации</button>
+          <button type="button" data-tab="movements">Перемещения</button>
+          <button type="button" data-tab="users" class="admin-only" hidden>Пользователи</button>
+        </nav>
+
+        <p id="notice" class="notice" hidden></p>
+
+        <section id="tab-equipment" class="tab card">
+          <div class="toolbar">
+            <input id="equipment-search" type="search" placeholder="Поиск по названию или номеру" />
+            <select id="equipment-status-filter">
+              <option value="">Любой статус</option>
+              <option value="IN_STOCK">На складе</option>
+              <option value="IN_USE">Используется</option>
+              <option value="UNDER_REPAIR">В ремонте</option>
+              <option value="WRITTEN_OFF">Списано</option>
+            </select>
+            <button id="equipment-refresh" type="button">Обновить</button>
+            <button id="equipment-new" type="button" class="admin-only" hidden>Добавить</button>
+          </div>
+
+          <form id="equipment-form" class="grid admin-only" hidden>
+            <input id="equipment-id" type="hidden" />
+            <label>Инвентарный номер<input id="equipment-inventoryNumber" required /></label>
+            <label>Название<input id="equipment-name" required /></label>
+            <label
+              >Тип<select id="equipment-type">
+                <option value="LAPTOP">Ноутбук</option>
+                <option value="MONITOR">Монитор</option>
+                <option value="PRINTER">Принтер</option>
+                <option value="NETWORK">Сетевое</option>
+                <option value="OTHER">Другое</option>
+              </select></label
+            >
+            <label
+              >Статус<select id="equipment-status">
+                <option value="IN_STOCK">На складе</option>
+                <option value="IN_USE">Используется</option>
+                <option value="UNDER_REPAIR">В ремонте</option>
+                <option value="WRITTEN_OFF">Списано</option>
+              </select></label
+            >
+            <label>Серийный номер<input id="equipment-serialNumber" /></label>
+            <label>Модель<input id="equipment-model" /></label>
+            <label>Производитель<input id="equipment-manufacturer" /></label>
+            <label>Цена<input id="equipment-price" inputmode="decimal" /></label>
+            <label
+              >Локация<select id="equipment-locationId">
+                <option value="">Без локации</option>
+              </select></label
+            >
+            <div class="actions">
+              <button type="submit">Сохранить</button>
+              <button type="button" id="equipment-cancel" class="secondary">Отмена</button>
+            </div>
+          </form>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Инв. номер</th>
+                <th>Название</th>
+                <th>Тип</th>
+                <th>Статус</th>
+                <th>Локация</th>
+                <th>Цена</th>
+                <th class="actions-col">Действия</th>
+              </tr>
+            </thead>
+            <tbody id="equipment-rows"></tbody>
+          </table>
+        </section>
+
+        <section id="tab-locations" class="tab card" hidden>
+          <div class="toolbar">
+            <button id="locations-refresh" type="button">Обновить</button>
+            <button id="locations-new" type="button" class="admin-only" hidden>Добавить</button>
+          </div>
+
+          <form id="location-form" class="grid admin-only" hidden>
+            <input id="location-id" type="hidden" />
+            <label>Название<input id="location-name" required /></label>
+            <label>Здание<input id="location-building" /></label>
+            <label>Кабинет<input id="location-room" /></label>
+            <label class="wide">Описание<input id="location-description" /></label>
+            <div class="actions">
+              <button type="submit">Сохранить</button>
+              <button type="button" id="location-cancel" class="secondary">Отмена</button>
+            </div>
+          </form>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Название</th>
+                <th>Здание</th>
+                <th>Кабинет</th>
+                <th>Оборудование</th>
+                <th class="actions-col">Действия</th>
+              </tr>
+            </thead>
+            <tbody id="location-rows"></tbody>
+          </table>
+        </section>
+
+        <section id="tab-movements" class="tab card" hidden>
+          <div class="toolbar">
+            <button id="movements-refresh" type="button">Обновить</button>
+          </div>
+
+          <form id="movement-form" class="grid">
+            <label
+              >Оборудование<select id="movement-equipmentId" required>
+                <option value="">Выберите оборудование</option>
+              </select></label
+            >
+            <label
+              >Куда<select id="movement-toLocationId" required>
+                <option value="">Выберите локацию</option>
+              </select></label
+            >
+            <label
+              >Откуда<select id="movement-fromLocationId">
+                <option value="">Текущая локация</option>
+              </select></label
+            >
+            <label class="wide">Заметка<input id="movement-note" /></label>
+            <div class="actions">
+              <button type="submit">Переместить</button>
+            </div>
+          </form>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Дата</th>
+                <th>Оборудование</th>
+                <th>Откуда</th>
+                <th>Куда</th>
+                <th>Кто</th>
+                <th>Заметка</th>
+              </tr>
+            </thead>
+            <tbody id="movement-rows"></tbody>
+          </table>
+        </section>
+
+        <section id="tab-users" class="tab card" hidden>
+          <div class="toolbar">
+            <button id="users-refresh" type="button">Обновить</button>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Имя</th>
+                <th>Роль</th>
+                <th>Создан</th>
+              </tr>
+            </thead>
+            <tbody id="user-rows"></tbody>
+          </table>
+        </section>
+      </section>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

@@ -9,3 +9,5 @@ dist/
 .pgdata/
 .DS_Store
 Thumbs.db
+scripts
+bruno

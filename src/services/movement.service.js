@@ -96,6 +96,7 @@ export async function getMovement(id) {
 }
 
 export async function createMovement(input, movedById) {
+  // Запись в журнал и смена текущей локации должны примениться вместе.
   return prisma.$transaction(async (tx) => {
     const equipment = await tx.equipment.findUnique({
       where: { id: input.equipmentId },

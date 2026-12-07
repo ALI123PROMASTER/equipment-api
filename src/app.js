@@ -15,6 +15,8 @@ import { locationsRouter } from './routes/locations.routes.js';
 import { movementsRouter } from './routes/movements.routes.js';
 import { usersRouter } from './routes/users.routes.js';
 
+const publicDir = `${import.meta.dirname}/../public`;
+
 export const app = express();
 
 app.disable('x-powered-by');
@@ -36,6 +38,8 @@ app.use(
 );
 app.use(express.json({ limit: '1mb' }));
 app.use(globalLimiter);
+
+app.use(express.static(publicDir));
 
 app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);

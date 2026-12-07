@@ -2,7 +2,7 @@
 
 Учебный проект по ПМ4: REST API на Node.js, Express, Prisma и PostgreSQL. API хранит оборудование, локации и историю перемещений, поддерживает регистрацию, вход, JWT и роли `USER` и `ADMIN`.
 
-Фронтенда нет. Клиентом выступает Postman, `curl` или любое другое приложение.
+Основной клиент — `curl`, Postman, Bruno или любое другое приложение. В `public/` также лежит небольшой статический веб-интерфейс, который работает с этим же API.
 
 ## Стек
 
@@ -17,30 +17,21 @@
 | argon2           |          0.45.2 |
 | pino / pino-http | 10.4.0 / 11.0.0 |
 
-## Требования
+## Запуск
 
-- Node.js 26 LTS.
-- PostgreSQL 18.7 или Docker Compose.
-- npm 11+.
-
-Проверка версий:
+Нужны Node.js 26, npm 11+ и PostgreSQL 18.7 или Docker Compose.
 
 ```bash
 node --version
 npm --version
-```
-
-## Быстрый запуск
-
-### 1. Установить зависимости
-
-```bash
 npm install
 ```
 
-### 2. Создать `.env`
+Создайте `.env` из шаблона и замените значения:
 
-Скопировать `.env.example` в `.env` и заменить значения:
+```bash
+cp .env.example .env
+```
 
 ```env
 NODE_ENV=development
@@ -52,19 +43,17 @@ LOG_LEVEL=info
 CORS_ORIGIN=*
 ```
 
-`JWT_SECRET` должен быть не короче 32 символов. `.env` не коммитится.
+`JWT_SECRET` должен быть не короче 32 символов. Файл `.env` в репозиторий не попадает.
 
-### 3. Поднять PostgreSQL
-
-Вариант с Docker:
+База через Docker:
 
 ```bash
 docker compose up -d
 ```
 
-`compose.yaml` запускает `postgres:18.7`, создаёт базу `equipment` и тестовую базу `equipment_test`. Пароль по умолчанию — `equipment_dev_password`.
+`compose.yaml` поднимает `postgres:18.7`, создаёт `equipment` и `equipment_test`. Пароль по умолчанию — `equipment_dev_password`.
 
-Вариант с нативным PostgreSQL:
+Если PostgreSQL установлен локально:
 
 ```sql
 CREATE ROLE equipment LOGIN PASSWORD 'equipment_dev_password';
@@ -75,7 +64,7 @@ CREATE DATABASE equipment_test OWNER equipment;
 
 `CREATEDB` нужен Prisma для shadow database при `prisma migrate dev`.
 
-### 4. Применить схему и заполнить базу
+Примените схему и загрузите тестовые данные:
 
 ```bash
 npx prisma generate
@@ -83,15 +72,13 @@ npx prisma migrate deploy
 npx prisma db seed
 ```
 
-Во время разработки можно использовать `npx prisma migrate dev`.
-
-### 5. Запустить API
+Запуск API:
 
 ```bash
 npm run dev
 ```
 
-Или без watch:
+Или без watch-режима:
 
 ```bash
 npm start
@@ -103,8 +90,6 @@ npm start
 curl http://127.0.0.1:3000/api/health
 ```
 
-Ожидаемый ответ:
-
 ```json
 {
   "data": {
@@ -115,6 +100,12 @@ curl http://127.0.0.1:3000/api/health
 }
 ```
 
+## Веб-интерфейс
+
+После `npm start` страница доступна по адресу `http://127.0.0.1:3000/`. Можно войти, просматривать оборудование, локации, перемещения и пользователей, а администратор может создавать, изменять и удалять записи.
+
+Сборка не нужна: это обычные HTML, CSS и JavaScript. Токен хранится в `localStorage`, поэтому интерфейс рассчитан на локальный запуск и демонстрацию.
+
 ## Тестовые пользователи
 
 После `prisma db seed`:
@@ -124,7 +115,7 @@ curl http://127.0.0.1:3000/api/health
 | ADMIN | `admin@example.com` | `Admin12345!` |
 | USER  | `user@example.com`  | `User12345!`  |
 
-Пароли в базе хранятся только в виде Argon2id-хеша.
+Пароли хранятся в виде Argon2id-хеша.
 
 ## Переменные окружения
 
@@ -151,13 +142,7 @@ curl http://127.0.0.1:3000/api/health
 | Создание перемещения                       | нет   | да   | да    |
 | Список пользователей                       | нет   | нет  | да    |
 
-Правила:
-
-- Публичная регистрация всегда создаёт `USER`. Роль из body игнорируется.
-- `passwordHash` не возвращается ни в одном ответе.
-- `movedById` берётся из JWT, а не из body.
-- Проверка ролей выполняется на сервере через `requireRole('ADMIN')`.
-- История перемещений не редактируется и не удаляется через API.
+Публичная регистрация всегда создаёт `USER`. Роль из тела запроса игнорируется. `passwordHash` не возвращается, а `movedById` берётся из JWT. История перемещений через API не редактируется и не удаляется.
 
 ## Формат ответов
 
@@ -198,7 +183,7 @@ curl http://127.0.0.1:3000/api/health
 }
 ```
 
-`DELETE` возвращает `200 OK` и JSON. Код `204` не используется.
+`DELETE` возвращает `200 OK` и JSON, код `204` не используется.
 
 ## Коды ошибок
 
@@ -212,7 +197,7 @@ curl http://127.0.0.1:3000/api/health
 | `429` | Превышен лимит запросов              |
 | `500` | Внутренняя ошибка                    |
 
-Основные машинные коды: `VALIDATION_ERROR`, `UNAUTHORIZED`, `INVALID_TOKEN`, `FORBIDDEN`, `NOT_FOUND`, `UNIQUE_CONSTRAINT`, `RELATION_CONSTRAINT`, `INVALID_INCLUDE`, `LOCATION_MISMATCH`, `LOCATION_IN_USE`, `RATE_LIMIT_EXCEEDED`.
+Машинные коды: `VALIDATION_ERROR`, `INVALID_JSON`, `UNAUTHORIZED`, `INVALID_TOKEN`, `INVALID_CREDENTIALS`, `FORBIDDEN`, `NOT_FOUND`, `EMAIL_ALREADY_EXISTS`, `UNIQUE_CONSTRAINT`, `RELATION_CONSTRAINT`, `INVALID_INCLUDE`, `LOCATION_MISMATCH`, `LOCATION_IN_USE`, `EQUIPMENT_NOT_FOUND`, `LOCATION_NOT_FOUND`, `MOVEMENT_NOT_FOUND`, `USER_NOT_FOUND`, `RATE_LIMIT_EXCEEDED`, `INTERNAL_ERROR`.
 
 ## Маршруты
 
@@ -243,9 +228,7 @@ curl http://127.0.0.1:3000/api/health
 
 ### POST `/api/auth/register`
 
-Регистрирует пользователя с ролью `USER`.
-
-Тело:
+Создаёт пользователя с ролью `USER`.
 
 ```json
 {
@@ -255,29 +238,11 @@ curl http://127.0.0.1:3000/api/health
 }
 ```
 
-Успех: `201 Created`.
-
-```json
-{
-  "data": {
-    "accessToken": "...",
-    "user": {
-      "id": "uuid",
-      "email": "student@example.com",
-      "fullName": "Иван Петров",
-      "role": "USER",
-      "createdAt": "...",
-      "updatedAt": "..."
-    }
-  }
-}
-```
+Ответ `201`: `accessToken` и пользователь без `passwordHash`.
 
 Ошибки: `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_EXISTS`.
 
 ### POST `/api/auth/login`
-
-Тело:
 
 ```json
 {
@@ -286,19 +251,15 @@ curl http://127.0.0.1:3000/api/health
 }
 ```
 
-Успех: `200 OK`, возвращает `accessToken` и пользователя без `passwordHash`.
+Ответ `200`: `accessToken` и пользователь без `passwordHash`.
 
 Ошибки: `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`.
 
 ### GET `/api/auth/me`
 
-Заголовок:
+Заголовок `Authorization: Bearer <accessToken>`.
 
-```text
-Authorization: Bearer <accessToken>
-```
-
-Успех: `200 OK`, возвращает текущего пользователя.
+Ответ `200`: текущий пользователь.
 
 Ошибки: `401 UNAUTHORIZED`, `401 INVALID_TOKEN`.
 
@@ -307,8 +268,6 @@ Authorization: Bearer <accessToken>
 ### GET `/api/equipment`
 
 Доступ: `USER`, `ADMIN`.
-
-Query-параметры:
 
 | Параметр     | Тип    | Значение                                                                  |
 | ------------ | ------ | ------------------------------------------------------------------------- |
@@ -322,29 +281,23 @@ Query-параметры:
 | `order`      | enum   | `asc`, `desc`                                                             |
 | `include`    | строка | `location`, `movements`                                                   |
 
-Пример:
-
 ```text
 GET /api/equipment?page=1&limit=10&status=IN_STOCK&search=Dell&include=location
 ```
 
-Успех: `200 OK`, список с `meta`.
+Ответ `200`: список с `meta`.
 
 Ошибки: `400 VALIDATION_ERROR`, `400 INVALID_INCLUDE`, `401`, `403`.
 
 ### GET `/api/equipment/:id`
 
-Доступ: `USER`, `ADMIN`.
-
-Возвращает оборудование с текущей локацией и последними перемещениями. Поле `movements` содержит историю с `movedBy`, `fromLocation`, `toLocation`.
+Возвращает оборудование с текущей локацией и последними перемещениями. В `movements` есть `movedBy`, `fromLocation` и `toLocation`.
 
 Ошибки: `400 VALIDATION_ERROR`, `404 EQUIPMENT_NOT_FOUND`.
 
 ### POST `/api/equipment`
 
 Доступ: `ADMIN`.
-
-Тело:
 
 ```json
 {
@@ -361,17 +314,15 @@ GET /api/equipment?page=1&limit=10&status=IN_STOCK&search=Dell&include=location
 }
 ```
 
-Обязательные поля: `inventoryNumber`, `name`. Остальные необязательные. `type` по умолчанию `OTHER`, `status` — `IN_STOCK`.
+Обязательны `inventoryNumber` и `name`. По умолчанию `type` равен `OTHER`, `status` — `IN_STOCK`.
 
-Успех: `201 Created`.
+Ответ `201`.
 
 Ошибки: `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `404 LOCATION_NOT_FOUND`, `409 UNIQUE_CONSTRAINT`.
 
 ### PATCH `/api/equipment/:id`
 
-Доступ: `ADMIN`.
-
-Передаётся только изменяемая часть:
+Доступ: `ADMIN`. Передаётся только изменяемая часть:
 
 ```json
 {
@@ -380,15 +331,13 @@ GET /api/equipment?page=1&limit=10&status=IN_STOCK&search=Dell&include=location
 }
 ```
 
-Успех: `200 OK`.
+Ответ `200`.
 
 Ошибки: `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `404 EQUIPMENT_NOT_FOUND`, `404 LOCATION_NOT_FOUND`, `409 UNIQUE_CONSTRAINT`.
 
 ### DELETE `/api/equipment/:id`
 
 Доступ: `ADMIN`.
-
-Успех: `200 OK`.
 
 ```json
 {
@@ -405,25 +354,19 @@ GET /api/equipment?page=1&limit=10&status=IN_STOCK&search=Dell&include=location
 
 ### GET `/api/locations`
 
-Доступ: `USER`, `ADMIN`.
+Доступ: `USER`, `ADMIN`. Query-параметры: `page`, `limit`, `search`, `include=equipment`.
 
-Query-параметры: `page`, `limit`, `search`, `include=equipment`.
-
-Успех: `200 OK`, список с `_count` по оборудованию и перемещениям.
+Ответ `200`: список с `_count` по оборудованию и перемещениям.
 
 ### GET `/api/locations/:id`
 
-Доступ: `USER`, `ADMIN`.
-
-Возвращает локацию, `_count` и оборудование, которое сейчас находится в ней.
+Возвращает локацию, `_count` и оборудование, которое сейчас в ней находится.
 
 Ошибки: `404 LOCATION_NOT_FOUND`.
 
 ### POST `/api/locations`
 
 Доступ: `ADMIN`.
-
-Тело:
 
 ```json
 {
@@ -434,35 +377,27 @@ Query-параметры: `page`, `limit`, `search`, `include=equipment`.
 }
 ```
 
-Обязательное поле: `name`.
-
-Успех: `201 Created`.
+Обязательно только `name`. Ответ `201`.
 
 Ошибки: `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `409 UNIQUE_CONSTRAINT`.
 
 ### PATCH `/api/locations/:id`
 
-Доступ: `ADMIN`.
-
-Успех: `200 OK`.
+Доступ: `ADMIN`. Ответ `200`.
 
 Ошибки: `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `404 LOCATION_NOT_FOUND`, `409 UNIQUE_CONSTRAINT`.
 
 ### DELETE `/api/locations/:id`
 
-Доступ: `ADMIN`.
+Доступ: `ADMIN`. Ответ `200` и `{ "data": { "id": "uuid", "deleted": true } }`.
 
-Успех: `200 OK` и `{ "data": { "id": "uuid", "deleted": true } }`.
-
-Если на локацию ссылаются перемещения, возвращается `409 LOCATION_IN_USE`. Оборудование, у которого эта локация была текущей, получает `locationId = null`.
+Если на локацию ссылаются перемещения, вернётся `409 LOCATION_IN_USE`. Оборудование с этой текущей локацией получит `locationId = null`.
 
 ## Movements
 
 ### GET `/api/movements`
 
 Доступ: `USER`, `ADMIN`.
-
-Query-параметры:
 
 | Параметр             | Тип                                                  |
 | -------------------- | ---------------------------------------------------- |
@@ -474,17 +409,11 @@ Query-параметры:
 | `dateFrom`, `dateTo` | дата                                                 |
 | `include`            | `equipment`, `fromLocation`, `toLocation`, `movedBy` |
 
-Пример:
-
 ```text
 GET /api/movements?equipmentId=uuid&include=equipment,fromLocation,toLocation,movedBy
 ```
 
-Успех: `200 OK`.
-
 ### GET `/api/movements/:id`
-
-Доступ: `USER`, `ADMIN`.
 
 Возвращает перемещение с оборудованием, локациями и пользователем.
 
@@ -493,8 +422,6 @@ GET /api/movements?equipmentId=uuid&include=equipment,fromLocation,toLocation,mo
 ### POST `/api/movements`
 
 Доступ: `USER`, `ADMIN`.
-
-Тело:
 
 ```json
 {
@@ -506,18 +433,11 @@ GET /api/movements?equipmentId=uuid&include=equipment,fromLocation,toLocation,mo
 }
 ```
 
-Обязательные поля: `equipmentId`, `toLocationId`. `fromLocationId`, `movedAt` и `note` необязательные. `movedById` из body игнорируется.
+Обязательны `equipmentId` и `toLocationId`. `fromLocationId`, `movedAt` и `note` необязательны. `movedById` из тела запроса игнорируется.
 
-Создание выполняется в транзакции:
+Создание идёт в транзакции: проверяются оборудование и локация назначения, затем создаётся `Movement`, обновляется `Equipment.locationId`, а статус `IN_STOCK` меняется на `IN_USE`.
 
-1. Проверяется оборудование.
-2. Проверяется локация назначения.
-3. Если передан `fromLocationId`, он должен совпадать с текущей локацией оборудования.
-4. Создаётся запись `Movement`.
-5. Обновляется `Equipment.locationId`.
-6. Если статус был `IN_STOCK`, он становится `IN_USE`.
-
-Успех: `201 Created`.
+Ответ `201`.
 
 Ошибки: `400 VALIDATION_ERROR`, `404 EQUIPMENT_NOT_FOUND`, `404 LOCATION_NOT_FOUND`, `409 LOCATION_MISMATCH`.
 
@@ -525,9 +445,7 @@ GET /api/movements?equipmentId=uuid&include=equipment,fromLocation,toLocation,mo
 
 ### GET `/api/users`
 
-Доступ: `ADMIN`.
-
-Query-параметры: `page`, `limit`, `search`.
+Доступ: `ADMIN`. Query-параметры: `page`, `limit`, `search`.
 
 Возвращает пользователей без `passwordHash`.
 
@@ -537,11 +455,7 @@ Query-параметры: `page`, `limit`, `search`.
 
 ### GET `/api/health`
 
-Доступ: guest.
-
-Проверяет подключение к PostgreSQL запросом `SELECT 1`.
-
-Успех: `200 OK`.
+Доступ: guest. Проверяет подключение к PostgreSQL запросом `SELECT 1`.
 
 ```json
 {
@@ -553,7 +467,7 @@ Query-параметры: `page`, `limit`, `search`.
 }
 ```
 
-Ошибка при недоступной базе: `500 INTERNAL_ERROR`.
+При недоступной базе вернётся `500 INTERNAL_ERROR`.
 
 ## Пример запроса с токеном
 
@@ -570,41 +484,41 @@ curl http://127.0.0.1:3000/api/equipment \
 
 ## Тесты
 
-Подготовить тестовую базу:
+Подготовка тестовой базы:
 
 ```bash
 npm run test:prepare
 ```
 
-Запустить тесты:
+Запуск:
 
 ```bash
 npm test
 ```
 
-Тесты используют `equipment_test`, `node:test` и Supertest. Файл `tests/api.test.js` проверяет health, регистрацию, login, JWT, роли, CRUD, перемещения, каскады, конфликты и ошибки валидации.
+Тесты используют `equipment_test`, `node:test` и Supertest. `tests/api.test.js` проверяет health, регистрацию, login, JWT, роли, CRUD, перемещения, каскады, конфликты и ошибки валидации.
 
-Тестовая база задаётся в `.env.test`:
+Параметры тестовой базы лежат в `.env.test`. Файл не коммитится, создайте его из шаблона:
+
+```bash
+cp .env.test.example .env.test
+```
 
 ```env
+NODE_ENV=test
+PORT=3001
 DATABASE_URL="postgresql://equipment:equipment_dev_password@127.0.0.1:5432/equipment_test?schema=public"
 JWT_SECRET="test-only-secret-change-before-production-1a2b3c4d"
-NODE_ENV=test
+JWT_EXPIRES_IN="1h"
 LOG_LEVEL=silent
+CORS_ORIGIN=*
 ```
 
 В CI переменные задаются через GitHub Actions.
 
 ## CI
 
-Workflow `.github/workflows/ci.yml`:
-
-- поднимает `postgres:18.7` как service;
-- устанавливает Node.js 26;
-- выполняет `npm ci`;
-- генерирует Prisma Client;
-- применяет миграции к `equipment_test`;
-- запускает ESLint и тесты.
+Workflow `.github/workflows/ci.yml` поднимает `postgres:18.7`, устанавливает Node.js 26, выполняет `npm ci`, генерирует Prisma Client, применяет миграции, запускает ESLint и тесты.
 
 ## Структура проекта
 
@@ -644,11 +558,15 @@ prisma/
   seed.js
   migrations/
 tests/
+public/
+  index.html
+  app.js
+  styles.css
 docs/
   er-diagram.md
 ```
 
-Слои: `route → controller → service → Prisma → PostgreSQL`. В контроллерах нет транзакций и сложных запросов, они находятся в сервисах.
+Запрос проходит через `route`, `controller`, `service` и Prisma. Транзакции и сложные запросы находятся в сервисах.
 
 ## ER-диаграмма
 
@@ -659,64 +577,15 @@ erDiagram
     Location ||--o{ Movement : fromLocation
     Location ||--o{ Movement : toLocation
     Equipment ||--o{ Movement : history
-
-    User {
-        uuid id PK
-        string email UK
-        string fullName
-        string passwordHash
-        Role role
-        datetime createdAt
-        datetime updatedAt
-    }
-
-    Location {
-        uuid id PK
-        string name UK
-        string description
-        string building
-        string room
-        datetime createdAt
-        datetime updatedAt
-    }
-
-    Equipment {
-        uuid id PK
-        string inventoryNumber UK
-        string name
-        EquipmentType type
-        EquipmentStatus status
-        string serialNumber UK
-        string model
-        string manufacturer
-        datetime purchaseDate
-        decimal price
-        uuid locationId FK
-        datetime createdAt
-        datetime updatedAt
-    }
-
-    Movement {
-        uuid id PK
-        uuid equipmentId FK
-        uuid fromLocationId FK
-        uuid toLocationId FK
-        uuid movedById FK
-        datetime movedAt
-        string note
-        datetime createdAt
-    }
 ```
 
-Полная версия: `docs/er-diagram.md`.
+Полная версия с полями и правилами удаления: `docs/er-diagram.md`.
 
 ## Prisma 7
 
-Проект использует `prisma-client-js`, потому что требуется чистый JavaScript. Новый генератор `prisma-client` рассчитан на TypeScript. Генератор `prisma-client-js` помечен как deprecated, но поддерживается в Prisma 7 и подходит для учебного проекта.
+Проект использует `prisma-client-js`, потому что нужен чистый JavaScript. Генератор `prisma-client` рассчитан на TypeScript. `prisma-client-js` помечен как deprecated, но поддерживается в Prisma 7.
 
-Подключение к базе идёт через `@prisma/adapter-pg` и `pg`. URL базы задаётся в `prisma7.config.ts`, а не в `schema.prisma`.
-
-Команды:
+Подключение идёт через `@prisma/adapter-pg` и `pg`. URL базы задаётся в `prisma7.config.ts`, а не в `schema.prisma`.
 
 ```bash
 npx prisma validate
@@ -725,14 +594,3 @@ npx prisma migrate dev
 npx prisma migrate deploy
 npx prisma db seed
 ```
-
-## Ограничения
-
-- Нет фронтенда.
-- Нет refresh token.
-- Нет восстановления пароля.
-- Нет мягкого удаления.
-- Нет загрузки файлов.
-- Нет уведомлений.
-
-Дополнительные функции не заменяют обязательные требования: CRUD, Prisma, PostgreSQL, JWT, роли, валидацию, обработку ошибок, README и защиту.

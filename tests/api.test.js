@@ -344,4 +344,104 @@ describe('API', { concurrency: false }, () => {
 
     assert.equal(response.body.error.code, 'INVALID_INCLUDE');
   });
+
+  it('возвращает 409 при дубликате inventoryNumber', async () => {
+    const location = await createLocation('Кабинет');
+    const equipment = await createEquipment(location.id);
+
+    const response = await request(app)
+      .post('/api/equipment')
+      .set(bearer(adminToken))
+      .send({ inventoryNumber: equipment.inventoryNumber, name: 'Дубль' })
+      .expect(409);
+
+    assert.equal(response.body.error.code, 'UNIQUE_CONSTRAINT');
+  });
+
+  it('возвращает 400 при неверном теле оборудования', async () => {
+    const response = await request(app)
+      .post('/api/equipment')
+      .set(bearer(adminToken))
+      .send({ name: '' })
+      .expect(400);
+
+    assert.equal(response.body.error.code, 'VALIDATION_ERROR');
+  });
+
+  it('обновляет локацию и запрещает это пользователю', async () => {
+    const location = await createLocation('Старое имя');
+
+    await request(app)
+      .patch(`/api/locations/${location.id}`)
+      .set(bearer(userToken))
+      .send({ name: 'Новое имя' })
+      .expect(403);
+
+    const response = await request(app)
+      .patch(`/api/locations/${location.id}`)
+      .set(bearer(adminToken))
+      .send({ name: 'Новое имя', room: '305' })
+      .expect(200);
+
+    assert.equal(response.body.data.name, 'Новое имя');
+    assert.equal(response.body.data.room, '305');
+  });
+
+  it('возвращает локацию с оборудованием через include', async () => {
+    const location = await createLocation('Склад');
+    await createEquipment(location.id);
+
+    const card = await request(app)
+      .get(`/api/locations/${location.id}`)
+      .set(bearer(userToken))
+      .expect(200);
+
+    assert.equal(card.body.data.equipment.length, 1);
+    assert.equal(card.body.data.equipment[0].inventoryNumber, 'INV-TEST-001');
+
+    const list = await request(app)
+      .get('/api/locations?include=equipment')
+      .set(bearer(userToken))
+      .expect(200);
+
+    assert.ok(Array.isArray(list.body.data[0].equipment));
+  });
+
+  it('защищает перемещения токеном', async () => {
+    await request(app).get('/api/movements').expect(401);
+    await request(app)
+      .post('/api/movements')
+      .send({ equipmentId: admin.id, toLocationId: user.id })
+      .expect(401);
+  });
+
+  it('возвращает 404 при перемещении в несуществующую локацию', async () => {
+    const location = await createLocation('Склад');
+    const equipment = await createEquipment(location.id);
+
+    const response = await request(app)
+      .post('/api/movements')
+      .set(bearer(userToken))
+      .send({
+        equipmentId: equipment.id,
+        toLocationId: '00000000-0000-4000-8000-000000000000',
+      })
+      .expect(404);
+
+    assert.equal(response.body.error.code, 'LOCATION_NOT_FOUND');
+  });
+
+  it('разрешает администратору создавать перемещение', async () => {
+    const from = await createLocation('Склад');
+    const to = await createLocation('Офис');
+    const equipment = await createEquipment(from.id);
+
+    const response = await request(app)
+      .post('/api/movements')
+      .set(bearer(adminToken))
+      .send({ equipmentId: equipment.id, toLocationId: to.id })
+      .expect(201);
+
+    assert.equal(response.body.data.movedById, admin.id);
+  });
 });
